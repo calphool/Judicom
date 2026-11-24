@@ -367,12 +367,21 @@ baresip's controlling connection takes **one client at a time**: while `judicom-
 
 ### Wi-Fi
 
-NetworkManager joins the best known network it can see.  Joe's phone hotspot `JOE5G` has priority 100 (the home network 0), so
-whenever the Judicom is choosing a network and the hotspot is on, it takes the hotspot: at a new place (the nursing home) for the
-first setup, or when the Wi-Fi there fails.  Add the nursing home's network while on the hotspot:
+NetworkManager joins the best known network it can see.  Joe's phone hotspot `JOE5G` has priority 100, the nursing home's
+guest network `OCC-Guest` 50, the home network 0.  So whenever the Judicom is choosing a network and the hotspot is on, it takes
+the hotspot: at a new place for the first setup, or when the Wi-Fi there fails; otherwise it uses `OCC-Guest`.  With no known
+network in reach it keeps the photos going, a button shows "The phone is not working." (see the offline alert above), and
+NetworkManager keeps retrying (after a few failures it pauses about 5 minutes, then tries again).
+
+The saved networks (the passwords are not in this repo):
+
+    sudo nmcli connection modify JOE5G connection.autoconnect-priority 100     # (already done)
+    sudo nmcli connection add type wifi con-name OCC-Guest ssid OCC-Guest wifi-sec.key-mgmt wpa-psk \
+         wifi-sec.psk "PASSWORD" connection.autoconnect yes connection.autoconnect-priority 50     # (already done)
+
+Another network, joined on the spot (priority 0 unless changed as above):
 
     sudo nmcli dev wifi connect "NETWORK" password "PASSWORD"
-    sudo nmcli connection modify JOE5G connection.autoconnect-priority 100     # (already done)
 
 ### The system log
 
