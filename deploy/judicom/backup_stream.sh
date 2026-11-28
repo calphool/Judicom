@@ -31,6 +31,7 @@ MAX_SECONDS="${MAX_SECONDS:-1500}"           # the copy gives up after 25 minute
 GUARD_SECONDS="${GUARD_SECONDS:-1680}"       # ... stalled 10 and was stopped at 15, nearly done), unfrozen after 28 whatever happens
 PROGRESS="${PROGRESS:-/run/judicom-backup-progress.log}"
 PROGRESS_EVERY="${PROGRESS_EVERY:-30}"
+TICKS=$(getconf CLK_TCK 2>/dev/null || echo 100)   # CPU time in /proc/<pid>/stat is counted in these per second
 [ "$MODE" = trial-watchdog ] && MAX_SECONDS="${TRIAL_MAX_SECONDS:-15}"
 [ "$MODE" = trial-read ] && MAX_SECONDS="${TRIAL_READ_MAX_SECONDS:-180}"
 export PYTHONDONTWRITEBYTECODE=1                 # python must not try to write .pyc files onto the frozen card
@@ -45,6 +46,17 @@ progress() {       # reads only; ends by itself if this script is gone
     waiting=$(ss -tn state established '( dport = :22 )' 2>/dev/null | awk 'NR > 1 { total += $2 } END { print total + 0 }')
     echo "$(date +%T)  card read $((card / 2048)) MB  wifi sent $((sent / 1048576)) MB  waiting to send $waiting bytes  free memory $mem MB"
     ps -eLo stat=,pid=,tid=,wchan:24=,comm= | awk '$1 ~ /^D/ || $5 ~ /^(dd|python3|zstd|tee|sha256sum|ssh)$/ { print "    " $0 }'
+    # zstd's CPU time so far: if it grows by about 30 s between two looks, zstd is busy computing; if it hardly grows while
+    # zstd shows R, it is waiting for a turn on the CPU ("made to give way" and "wanting the CPU" then grow).
+    for pid in $(pgrep -x zstd); do
+      awk -v pid="$pid" -v hz="$TICKS" '
+        FNR == NR { sub(/^.*\) /, ""); split($0, f, " "); cpu = (f[12] + f[13]) / hz; next }
+        /^voluntary_ctxt_switches/ { waits = $2 }
+        /^nonvoluntary_ctxt_switches/ { gave = $2 }
+        END { printf "    zstd %s: %.1f s of CPU so far, waited %d times, made to give way %d times\n", pid, cpu, waits, gave }
+      ' "/proc/$pid/stat" "/proc/$pid/status" 2>/dev/null
+    done
+    awk '/^procs_running/ { print "    programs wanting the CPU now: " $2 }' /proc/stat
     if [ "$card" = "$last" ]; then       # nothing read from the card since the last look: where is each one waiting in the kernel?
       for tid in $(ps -eLo stat=,tid=,comm= | awk '$1 ~ /^D/ || $3 ~ /^(dd|python3|zstd)$/ { print $2 }'); do
         echo "    stack of $tid:"

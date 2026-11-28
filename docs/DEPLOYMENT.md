@@ -555,7 +555,7 @@ partition (`fsfreeze`) and writes the start of the card and the boot partition (
 (free space as zeros) to the NAS through zstd.  It unfreezes whenever it ends (done, error, Ctrl-C), a watchdog
 inside it ends the copy after 25 minutes (under the 30 that set off the offline alert), and a separate guard unfreezes after
 28 minutes even if it were killed.  Every 30 seconds it notes in `/run/judicom-backup-progress.log` (in memory, kept until the
-next backup or reboot) what the card has given, what has gone out over Wi-Fi and what each thread of the copying programs is doing (and, when the card has stopped being read, where each is waiting in the kernel), so a stuck
+next backup or reboot) what the card has given, what has gone out over Wi-Fi and what each thread of the copying programs is doing, how much CPU time zstd has used (busy computing, or waiting for the CPU?) (and, when the card has stopped being read, where each is waiting in the kernel), so a stuck
 copy shows which stage stopped.  In a terminal, step 2 shows a progress bar of how far through the main partition the copy is (it
 stays at 0% for the first half minute, the boot area, and speeds up in the free space near the end); if the spinner turns but the
 MB stand still, the copy is stuck.  It starts the phone again itself as soon as the card is unfrozen.  The main partition is read by `copy_used_blocks.py`: the used blocks
